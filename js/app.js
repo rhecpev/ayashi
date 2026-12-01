@@ -1,7 +1,7 @@
 // 怪し (Ayashi) 메인 흐름: ① 접속·검색 → ②/③ → ④ 판정 → ⑤ 진괴 / ⑥ 祠 / ⑦ 札
 import { createTerm } from "./term.js";
 import * as sound from "./sound.js";
-import * as ai from "./ai.js";
+import { norm, VERDICTS, matchLegend, judge } from "./match.js";
 import { makePicture, reveal } from "./dither.js";
 import { startEffect } from "./effects.js";
 import { drawFuda, printOut } from "./fuda.js";
@@ -13,7 +13,6 @@ const kb = $("#kb");
 const closeBtn = $("#closeBtn");
 const cover = $("#cover");
 const term = createTerm(out, kb);
-const { norm, VERDICTS } = ai;
 
 let legends = [], cases = [], hokora = [];
 let last = null;          // 마지막 판정 결과 (부적 출력용)
@@ -179,23 +178,19 @@ async function search(q) {
     created = c.new || null;
     verdict = { verdict: c.verdict, reason: c.reason };
   } else {
-    const cands = ai.prefilter(q, legends);
-    const id = await ai.matchLegend(q, cands, legends);
-    legend = id ? legends.find((l) => l.id === id) : null;
-    if (!legend) created = await ai.createNew(q);
+    legend = matchLegend(q, legends);
   }
 
   let subject;
   if (legend) {
     const picture = await showLegend(legend);
-    if (!verdict) verdict = await ai.judge(legend, q);
+    if (!verdict) verdict = judge(legend);
     subject = { name_ko: legend.name_ko, name_ja: legend.name_ja, picture, isNew: false, source: `${legend.source_title} (${legend.source_year})`, legend_id: legend.id };
   } else if (created) {
     const picture = await showNew(created);
-    if (!verdict) verdict = await ai.judge({ ...created, enryo_note: "" }, q);
     subject = { name_ko: created.name_ko, name_ja: created.name_ja, picture, isNew: true, source: "", legend_id: null };
   } else {
-    await term.print("[대조 실패] 수록된 전승이 없습니다.\n신종 괴이 등록 심사는 AI 연동 후 이용할 수 있습니다. (현재 오프라인 모드)", { cls: "err", speed: 10 });
+    await term.print("[대조 실패] 수록된 전승이 없습니다.\n신종 괴이 등록 신청이 접수되었습니다. 심사가 끝나면 祠 (Hokora)에 게시됩니다.", { cls: "err", speed: 10 });
     return;
   }
 
@@ -218,9 +213,14 @@ async function search(q) {
 async function showLegend(l) {
   await term.print("[기록된 괴이] 이미 수록된 자료입니다", { cls: "tag-ok", speed: 8 });
   const post = term.el("div", "post");
+  const title = term.el("div", "post-title", post);
+  title.textContent = l.name_ko;
+  const sub = document.createElement("small");
+  sub.textContent = `${l.name_ja} · ${l.reading}`;
+  title.appendChild(sub);
   const head = term.el("div", "post-head", post);
   const idx = legends.indexOf(l) + 1;
-  [`번호 ${pad(idx, 4)}`, `제목 ${l.name_ko}(${l.name_ja})`, `작성일 ${today()}`, `조회 ${100 + (hash(l.id) % 900)}`].forEach((t) => {
+  [`자료실 No.${pad(idx, 4)}`, `작성일 ${today()}`, `조회 ${100 + (hash(l.id) % 900)}`].forEach((t) => {
     const s = document.createElement("span"); s.textContent = t; head.appendChild(s);
   });
   const body = term.el("div", "post-body", post);

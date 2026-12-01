@@ -75,47 +75,55 @@ function dither(c) {
   g.putImageData(img, 0, 0);
 }
 
-/** 디더링된 캔버스를 만든다. image가 있으면 원화를, 없으면 임시 도판을 쓴다. */
+/**
+ * 그림 캔버스를 만든다.
+ * - image가 있으면: 이미 디더링된 원화 GIF(images/*.gif)를 그대로 쓴다.
+ * - 없으면: 한자 이름으로 임시 도판을 만들어 디더링한다.
+ */
 export async function makePicture({ image, text, seed }) {
-  const c = document.createElement("canvas");
-  c.width = W; c.height = H;
-  const g = c.getContext("2d");
-  let usedImage = false;
   if (image) {
     try {
       const im = await loadImage(image);
-      const s = Math.max(W / im.width, H / im.height);
-      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
-      g.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
-      usedImage = true;
+      const c = document.createElement("canvas");
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      c.getContext("2d").drawImage(im, 0, 0);
+      return { canvas: c, usedImage: true };
     } catch (e) { /* 실패 시 임시 도판 */ }
   }
-  if (!usedImage) placeholder(c, text, seed);
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  placeholder(c, text, seed);
   dither(c);
-  return { canvas: c, usedImage };
+  return { canvas: c, usedImage: false };
 }
 
 /** 위에서부터 한 줄씩 그려지는 .GIF 열람 */
 export async function reveal(term, src, { filename, credit, parent }) {
   const box = term.el("div", "gif", parent || term.out);
   const head = term.el("div", "gif-head", box);
+  const w = src.width, h = src.height;
   const view = document.createElement("canvas");
-  view.width = W; view.height = H;
+  view.width = w; view.height = h;
   view.className = "gif-canvas";
+  // 화면 표시 크기: 높이 520px 안쪽에서 정수배로 키워 도트를 또렷하게
+  const scale = Math.max(1, Math.floor(Math.min(520 / h, 740 / w))) || 1;
+  view.style.width = `${w * scale}px`;
+  view.style.height = `${h * scale}px`;
   box.appendChild(view);
   const foot = term.el("div", "gif-foot", box);
   const g = view.getContext("2d");
-  g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-  const rows = 3;
-  for (let y = 0; y < H; y += rows) {
-    g.drawImage(src, 0, y, W, rows, 0, y, W, rows);
-    const pct = Math.min(100, Math.round(((y + rows) / H) * 100));
+  g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+  const rows = 2;
+  const delay = Math.max(8, Math.round(3200 / (h / rows))); // 약 3초에 걸쳐 그려짐
+  for (let y = 0; y < h; y += rows) {
+    g.drawImage(src, 0, y, w, rows, 0, y, w, rows);
+    const pct = Math.min(100, Math.round(((y + rows) / h) * 100));
     const bar = "█".repeat(Math.round(pct / 5)).padEnd(20, "░");
     head.textContent = `그림파일 열람(.GIF) ─ ${filename}  ${bar} ${pct}%`;
-    if (!term.skipping) await term.sleep(22);
+    if (!term.skipping) await term.sleep(delay);
   }
   g.drawImage(src, 0, 0);
-  head.textContent = `그림파일 열람(.GIF) ─ ${filename}  ${W}x${H} 4색 디더링  완료`;
+  head.textContent = `그림파일 열람(.GIF) ─ ${filename}  ${w}x${h} 4색  완료`;
   foot.textContent = credit;
   term.scroll();
   return view;

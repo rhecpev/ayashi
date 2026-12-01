@@ -1,5 +1,4 @@
 // 로컬 시연용 정적 서버 (의존성 없음). 실행: node server.js
-// AI 연동 시 이 서버에 /api/ai 프록시를 붙이고 js/ai.js의 config.endpoint를 "/api/ai"로 바꾼다.
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -14,10 +13,6 @@ const TYPES = {
 
 http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split("?")[0]);
-  if (url.startsWith("/api/ai")) {
-    res.writeHead(501, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ error: "AI 미연동" }));
-  }
   const file = path.normalize(path.join(ROOT, url === "/" ? "index.html" : url));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
