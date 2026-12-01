@@ -35,8 +35,15 @@ export function startEffect(type, { body, post, screen }) {
         const words = n.textContent.match(/[가-힣]{2,}/g);
         const w = words[Math.floor(Math.random() * words.length)];
         const orig = n.textContent;
-        n.textContent = orig.replace(w, SHIFT_WORDS[Math.floor(Math.random() * SHIFT_WORDS.length)]);
-        restore = () => { n.textContent = orig; };
+        const at = orig.indexOf(w);
+        // 바뀐 단어는 빨간 굵은 글씨로
+        const frag = document.createElement("span");
+        const mark = document.createElement("span");
+        mark.className = "alert";
+        mark.textContent = SHIFT_WORDS[Math.floor(Math.random() * SHIFT_WORDS.length)];
+        frag.append(orig.slice(0, at), mark, orig.slice(at + w.length));
+        n.replaceWith(frag);
+        restore = () => { frag.replaceWith(document.createTextNode(orig)); };
       });
       cleanup = () => { if (restore) restore(); };
       break;

@@ -19,6 +19,7 @@ let last = null;          // 마지막 판정 결과 (부적 출력용)
 let stopFx = null;        // 현재 실행 중인 시각 효과
 let hokoraVisited = false;
 let guarding = false;     // 진괴 연출 중 캡처 대응
+const queries = [];       // 이번 접속에서 입력한 검색어 (진괴 연출에 사용)
 
 // ---------- 공통 ----------
 const pad = (n, w = 2) => String(n).padStart(w, "0");
@@ -132,7 +133,13 @@ async function mainLoop() {
     else if (["도움말", "help", "?", "h"].includes(n)) await help();
     else if (["cls", "지우기", "clear"].includes(n)) term.clear();
     else if (["bye", "종료", "off", "quit", "exit"].includes(n)) { await bye(); return "bye"; }
-    else if ((await search(raw)) === "jin") return "jin";
+    else {
+      queries.push(raw);
+      term.pace = 2; // 검색 결과·그림·판정은 절반 속도로
+      let r;
+      try { r = await search(raw); } finally { term.pace = 1; }
+      if (r === "jin") return "jin";
+    }
   }
 }
 
@@ -285,19 +292,57 @@ async function showVerdict(v, isJin) {
   solved.textContent = "[해결됨]";
   sound.beep(660, 0.08);
 
-  // 해결된 뒤에도 작은 이상이 하나 남는다
+  // 해결된 뒤에도 이상이 남는다 (바뀌는 부분은 빨간 굵은 글씨로 드러나게)
+  const vv = box.querySelector(".vv");
+  const sleep = term.sleep;
   if (v.verdict === "僞怪") {
-    setTimeout(() => {
+    (async () => {
+      await sleep(2600);
       const s = [...box.querySelectorAll(".saram")];
-      const t = s[s.length - 1];
-      if (!t) return;
-      t.textContent = "그것";
-      setTimeout(() => { t.textContent = "사람"; }, 650);
-    }, 2600);
+      sound.thump();
+      s.forEach((t) => { t.textContent = "그것"; t.classList.add("alert"); });
+      await sleep(1800);
+      s.forEach((t) => { t.textContent = "사람"; t.classList.remove("alert"); });
+      await sleep(1400);
+      const echo = term.el("div", "vr alert", box);
+      echo.textContent = "· 그런데 이 판정문을 읽고 있는 당신은, 사람입니까?";
+      sound.glitch(0.2);
+      await sleep(2200);
+      echo.classList.add("vanish");
+      await sleep(900);
+      echo.remove();
+    })();
   } else if (v.verdict === "誤怪") {
-    setTimeout(() => { closeBtn.style.transform = "translateX(-148px)"; }, 2200);
+    (async () => {
+      await sleep(2200);
+      closeBtn.classList.add("alert-btn");
+      sound.beep(140, 0.15);
+      await sleep(900);
+      closeBtn.style.transform = "translateX(-148px)";
+      sound.glitch(0.25);
+      await sleep(1200);
+      closeBtn.classList.remove("alert-btn");
+      await sleep(1500);
+      const orig = vv.textContent;
+      vv.textContent = orig + "  ─ 정말 착각이었습니까?";
+      vv.classList.add("alert");
+      sound.thump();
+      await sleep(1600);
+      vv.textContent = orig;
+      vv.classList.remove("alert");
+    })();
   } else if (v.verdict === "假怪") {
-    requestAnimationFrame(() => solved.classList.add("fading"));
+    (async () => {
+      await sleep(600);
+      solved.classList.add("fading");
+      await sleep(5000);
+      screen.classList.add("edge-pulse");
+      solved.textContent = "[해결됨?]";
+      solved.classList.add("alert-tag");
+      sound.thump();
+      await sleep(2600);
+      screen.classList.remove("edge-pulse");
+    })();
   }
   return box;
 }
@@ -326,42 +371,88 @@ function shuffleText(root, ratio) {
   }
 }
 
+async function flash(times = 1) {
+  for (let i = 0; i < times; i++) {
+    screen.classList.add("flash");
+    sound.thump();
+    await term.sleep(70);
+    screen.classList.remove("flash");
+    await term.sleep(110);
+  }
+}
+
 async function jinkai(box, base) {
   guarding = true;
+  term.pace = 1;
   out.normalize();
+  const stopDrone = sound.drone();
+  await term.sleep(1800); // 판정 직후의 정적
+
   // 1. 판정 출력이 깨지기 시작함
-  sound.glitch(1.6);
-  for (let i = 1; i <= 8; i++) { corrupt(box, 0.05 * i); await term.sleep(180); }
+  box.classList.add("jin-box");
+  sound.glitch(2.2);
+  for (let i = 1; i <= 10; i++) {
+    corrupt(box, 0.05 * i);
+    if (i % 4 === 0) await flash();
+    await term.sleep(200);
+  }
+
   // 2. 화면 글자가 뒤섞임
   screen.classList.add("jin");
-  sound.glitch(2.0);
-  for (let i = 0; i < 10; i++) { shuffleText(out, 0.25); await term.sleep(200); }
-  await term.sleep(400);
+  sound.glitch(2.6);
+  for (let i = 0; i < 12; i++) {
+    shuffleText(out, 0.3);
+    if (i % 4 === 0) await flash();
+    await term.sleep(180);
+  }
   screen.classList.remove("jin");
+
+  // 2-1. 이번 접속에서 입력한 검색어들이 되돌아온다
+  await term.print("", { speed: 0 });
+  for (const q of queries) await term.print(`> ${q}`, { cls: "jin-echo", speed: 22 });
+  await term.sleep(600);
+  await term.print("당신이 찾던 것들입니다. 이번에는 그것이 당신을 찾고 있습니다.", { cls: "jin-text", speed: 70 });
+  await term.sleep(900);
 
   // 3. 프롬프트에 사용자가 치지 않은 명령어가 입력됨
   const p = term.input("괴이 검색어를 입력하십시오: ");
-  await term.sleep(1200);
-  await term.ghostType("GO 당신");
+  await term.sleep(1600);
+  await term.ghostType("GO 당신", 280);
   await p;
+  await flash(2);
+  await term.print("찾았습니다.", { cls: "jin-text big", speed: 160 });
+  await term.sleep(1200);
 
-  // 4. 사용자 기기의 현재 시각을 언급함
+  // 4. 사용자 기기의 현재 시각을 언급함 (실시간)
   const tl = term.line("jin-text");
   const h = new Date().getHours();
   for (let i = 0; i < 6; i++) {
-    tl.textContent = `지금 ${nowTime()} 입니다. 당신 화면의 시계와 같습니까?`;
+    tl.textContent = `지금은 ${nowTime()} 입니다. 당신 화면 구석의 시계와 같은 시각입니다.`;
+    sound.beep(1800, 0.015);
     await term.sleep(1000);
   }
-  if (h >= 2 && h < 4) await term.print("마침 그 시각이군요.", { cls: "jin-text", speed: 90 });
-  await term.print("방금 알림이 오지 않았습니까?", { cls: "jin-text", speed: 70 });
-  await term.sleep(800);
-  await term.print("\n이 괴이는 모실 수 없습니다. [기록 불가]", { cls: "err big", speed: 50 });
+  if (h >= 2 && h < 4) await term.print("마침 그 시각이군요.", { cls: "jin-text", speed: 120 });
+  await term.print("이 화면을 보고 있는 사람은 지금 몇 명입니까?", { cls: "jin-text", speed: 90 });
+  await term.sleep(1800);
+  await term.print("한 명 더 있습니다.", { cls: "jin-text big", speed: 220 });
+  await flash(3);
+  await term.sleep(1000);
+
+  // 출력 문구 (화면 전체에 찍힘)
+  await term.print("\n이 괴이는 모실 수 없습니다. [기록 불가]", { cls: "err big", speed: 60 });
+  const stamp = document.createElement("div");
+  stamp.className = "jin-stamp";
+  stamp.innerHTML = "이 괴이는 모실 수 없습니다.<b>[기록 불가]</b>";
+  screen.appendChild(stamp);
+  sound.glitch(1.2);
+  await term.sleep(3800);
 
   const no = register({ name: "[기록 불가]", verdict: "眞怪", legend_id: null, note: "", isNew: base.isNew });
   last = { ...base, no, jin: true };
-  await term.sleep(1200);
 
   // 5. 모뎀 끊김음과 NO CARRIER
+  stopDrone();
+  stamp.remove();
   await sound.hangup();
   term.clear();
   await term.print("NO CARRIER", { cls: "nocarrier", speed: 0 });

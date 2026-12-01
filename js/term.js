@@ -6,6 +6,7 @@ const PHANTOM = ["怪", "ㅎ", "あ", "祠", "。", "ㅁ", "札", "人", "ㅅ", 
 export function createTerm(out, kb) {
   let skip = false;
   let waiting = null;
+  let pace = 1; // 출력 지연 배수 (2 = 절반 속도)
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const scroll = () => { out.scrollTop = out.scrollHeight; };
 
@@ -32,7 +33,7 @@ export function createTerm(out, kb) {
       if (skip || !speed) { el.append(chars.slice(i).join("")); break; }
       el.append(chars[i]);
       if (i % 3 === 0) scroll();
-      await sleep(chars[i] === " " ? speed / 2 : speed);
+      await sleep((chars[i] === " " ? speed / 2 : speed) * pace);
     }
     scroll();
   }
@@ -131,6 +132,8 @@ export function createTerm(out, kb) {
     out, line, print, el, input, ghostType, waitKey, sleep, scroll,
     clear() { out.innerHTML = ""; },
     resetSkip() { skip = false; },
+    get pace() { return pace; },
+    set pace(v) { pace = v; },
     get skipping() { return skip; },
     get cursor() { return waiting ? waiting.cursor : null; }
   };

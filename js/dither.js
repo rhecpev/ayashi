@@ -114,7 +114,7 @@ export async function reveal(term, src, { filename, credit, parent }) {
   const g = view.getContext("2d");
   g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
   const rows = 2;
-  const delay = Math.max(8, Math.round(3200 / (h / rows))); // 약 3초에 걸쳐 그려짐
+  const delay = Math.max(8, Math.round((3200 * term.pace) / (h / rows))); // 약 3초 × pace에 걸쳐 그려짐
   for (let y = 0; y < h; y += rows) {
     g.drawImage(src, 0, y, w, rows, 0, y, w, rows);
     const pct = Math.min(100, Math.round(((y + rows) / h) * 100));

@@ -129,6 +129,50 @@ export function key() {
   noise(ctx.currentTime + 0.001, 0.012, 0.02, 2500, 3);
 }
 
+/** 낮게 쿵 울리는 소리 */
+export function thump() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = "sine";
+  o.frequency.setValueAtTime(90, t);
+  o.frequency.exponentialRampToValueAtTime(38, t + 0.35);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.35, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.5);
+}
+
+/** 진괴: 깔리는 저음. 멈추는 함수를 돌려준다 */
+export function drone() {
+  if (!ctx) return () => {};
+  const t = ctx.currentTime + 0.05;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.07, t + 4);
+  g.connect(master);
+  const oscs = [43, 45.5, 86.3].map((f, i) => {
+    const o = ctx.createOscillator();
+    o.type = i === 2 ? "triangle" : "sawtooth";
+    o.frequency.value = f;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = 220;
+    o.connect(lp).connect(g);
+    o.start(t);
+    return o;
+  });
+  return () => {
+    const n = ctx.currentTime;
+    g.gain.cancelScheduledValues(n);
+    g.gain.setValueAtTime(g.gain.value, n);
+    g.gain.linearRampToValueAtTime(0, n + 0.15);
+    oscs.forEach((o) => o.stop(n + 0.2));
+  };
+}
+
 /** 진괴: 깨지는 소리 */
 export function glitch(sec = 1.2) {
   if (!ctx) return;
