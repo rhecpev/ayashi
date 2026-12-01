@@ -6,7 +6,8 @@ const PHANTOM = ["怪", "ㅎ", "あ", "祠", "。", "ㅁ", "札", "人", "ㅅ", 
 export function createTerm(out, kb) {
   let skip = false;
   let waiting = null;
-  let pace = 1; // 출력 지연 배수 (2 = 절반 속도)
+  let pace = 1; // 출력 지연 배수 (2 = 절반 속도). 검색 결과 동안 app.js가 2로 올림
+  const BASE = 2; // 모든 글자 출력에 공통으로 곱하는 지연 배수 (타이핑 속도 전체 조절)
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const scroll = () => { out.scrollTop = out.scrollHeight; };
 
@@ -33,7 +34,7 @@ export function createTerm(out, kb) {
       if (skip || !speed) { el.append(chars.slice(i).join("")); break; }
       el.append(chars[i]);
       if (i % 3 === 0) scroll();
-      await sleep((chars[i] === " " ? speed / 2 : speed) * pace);
+      await sleep((chars[i] === " " ? speed / 2 : speed) * pace * BASE);
     }
     scroll();
   }
