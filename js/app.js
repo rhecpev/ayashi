@@ -324,7 +324,7 @@ async function showNew(n) {
   await reveal(term, canvas, {
     parent: form,
     filename: "NEWBORN.GIF",
-    credit: usedImage ? "AI 생성 그림" : "AI 생성 그림 자리 ─ 임시 도판 (그림 생성 방식 결정 후 교체)"
+    credit: usedImage ? "AI 생성 그림 ─ 세키엔 목판화풍 (실재 원화 아님)" : "AI 생성 그림 자리 ─ 임시 도판"
   });
   await field("신청", `익명 · ${today()} 접수`, "dim");
   return canvas;

@@ -66,7 +66,7 @@
         "혼자 탄 늦은 밤",
         "층수 표시가 바뀌는 동안"
       ],
-      "image": "",
+      "image": "images/new-hapseunggwi.gif",
       "image_prompt": "에도 목판화풍, 좁은 상자 방의 거울 속 겹겹이 늘어선 사람 그림자 가운데 하나만 이쪽을 보는 모습"
     },
     "verdict": "誤怪",
@@ -95,7 +95,7 @@
         "답장을 기다리고 있을 때",
         "알림 미리보기를 켜 둔 기기 근처"
       ],
-      "image": "",
+      "image": "images/new-ilsikgwi.gif",
       "image_prompt": "에도 목판화풍, 휴대전화 화면 위에 걸터앉아 숫자 一을 국수처럼 빨아먹는 작은 귀신"
     },
     "verdict": "僞怪",
