@@ -56,14 +56,16 @@ function stopEffects() {
   closeBtn.style.transform = "";
 }
 
-// ---------- 祠 저장 (시연 세션 동안 유지) ----------
-function saveHokora() { try { sessionStorage.setItem("ayashi-hokora", JSON.stringify(hokora)); } catch (e) {} }
-function loadHokora(seed) {
-  try { const s = sessionStorage.getItem("ayashi-hokora"); if (s) return JSON.parse(s); } catch (e) {}
-  return seed;
+// ---------- 祠 저장: 이번 탭에서 검색·판정한 것만 (탭을 닫으면 비워짐) ----------
+const HOKORA_KEY = "ayashi-hokora-v2";
+function saveHokora() { try { sessionStorage.setItem(HOKORA_KEY, JSON.stringify(hokora)); } catch (e) {} }
+function loadHokora() {
+  try { const s = sessionStorage.getItem(HOKORA_KEY); if (s) return JSON.parse(s); } catch (e) {}
+  return [];
 }
+/** 판정 결과를 祠에 등록. 札를 다시 그릴 수 있도록 그림 정보(img)도 함께 저장. 번호는 No.1846부터 */
 function register(entry) {
-  const no = Math.max(0, ...hokora.map((h) => h.no)) + 1;
+  const no = Math.max(1845, ...hokora.map((h) => h.no)) + 1;
   const e = { no, date: today(), ...entry };
   hokora.push(e);
   saveHokora();
@@ -73,7 +75,7 @@ function register(entry) {
 // ---------- 실행 ----------
 async function run() {
   [legends, cases] = await Promise.all(["data/legends.json", "data/cases.json"].map((u) => fetch(u).then((r) => r.json())));
-  hokora = loadHokora(await fetch("data/hokora.json").then((r) => r.json()));
+  hokora = loadHokora();
 
   let powerOn = true;
   while (true) {
@@ -194,10 +196,12 @@ async function search(q) {
   if (legend) {
     const picture = await showLegend(legend);
     if (!verdict) verdict = judge(legend);
-    subject = { name_ko: legend.name_ko, name_ja: legend.name_ja, picture, isNew: false, source: `${legend.source_title} (${legend.source_year})`, legend_id: legend.id };
+    subject = { name_ko: legend.name_ko, name_ja: legend.name_ja, picture, isNew: false, source: `${legend.source_title} (${legend.source_year})`, legend_id: legend.id,
+      img: { image: legend.image, text: legend.name_ja, seed: legend.id } };
   } else if (created) {
     const picture = await showNew(created);
-    subject = { name_ko: created.name_ko, name_ja: created.name_ja, picture, isNew: true, source: "", legend_id: null };
+    subject = { name_ko: created.name_ko, name_ja: created.name_ja, picture, isNew: true, source: "", legend_id: null,
+      img: { image: created.image, text: created.name_ja, seed: created.name_ko } };
   } else {
     await term.print("[대조 실패] 수록된 전승이 없습니다.\n신종 괴이 등록 신청이 접수되었습니다. 심사가 끝나면 祠 (Hokora)에 게시됩니다.", { cls: "err", speed: 10 });
     return;
@@ -211,11 +215,10 @@ async function search(q) {
     await jinkai(box, base);
     return "jin";
   }
-  const name = `${subject.name_ko}(${subject.name_ja})`;
-  const no = register({ name, verdict: verdict.verdict, legend_id: subject.legend_id, note: verdict.reason[0] || "", isNew: subject.isNew });
+  const no = register(hokoraEntry(base, verdict, false, q));
   last = { ...base, no, jin: false };
   await term.print("\n이 괴이는 祠 (Hokora)에 모셔졌습니다.", { cls: "hi", speed: 22 });
-  await term.print(`자료실 등록 번호 No.${no} · '부적 출력'을 입력하면 札를 받을 수 있습니다.`, { cls: "dim", speed: 6 });
+  await term.print(`등록 번호 No.${no} · '祠'에서 札와 함께 볼 수 있고, '부적 출력'으로 저장할 수 있습니다.`, { cls: "dim", speed: 6 });
 }
 
 // ---------- ② 전승 자료 열람 ----------
@@ -449,7 +452,7 @@ async function jinkai(box, base) {
   sound.glitch(1.2);
   await term.sleep(3800);
 
-  const no = register({ name: "[기록 불가]", verdict: "眞怪", legend_id: null, note: "", isNew: base.isNew });
+  const no = register(hokoraEntry(base, { verdict: "眞怪", reason: [] }, true, queries[queries.length - 1] || ""));
   last = { ...base, no, jin: true };
 
   // 5. 모뎀 끊김음과 NO CARRIER
@@ -465,36 +468,101 @@ async function jinkai(box, base) {
   // 6. 접속 화면으로 (run 루프가 connect()를 다시 호출)
 }
 
-// ---------- ⑥ 祠 (Hokora) ----------
+// ---------- ⑥ 祠 (Hokora): 검색·판정한 괴이만, 札 카드 도감으로 ----------
+function hokoraEntry(base, verdict, jin, query) {
+  return {
+    name_ko: base.name_ko, name_ja: base.name_ja,
+    verdict: verdict.verdict, reason: verdict.reason || [],
+    legend_id: base.legend_id, isNew: base.isNew, source: base.source,
+    img: base.img, query, jin
+  };
+}
+
+const fudaCache = new Map(); // no → 札 이미지(dataURL)
+async function fudaImage(h) {
+  if (fudaCache.has(h.no)) return fudaCache.get(h.no);
+  const { canvas: picture } = await makePicture(h.img || { text: h.name_ja, seed: h.name_ko });
+  const c = await drawFuda({ ...h, picture, verdictKo: VERDICTS[h.verdict], jin: h.verdict === "眞怪" });
+  const url = c.toDataURL("image/png");
+  fudaCache.set(h.no, url);
+  return url;
+}
+
+function closeModal() {
+  const m = screen.querySelector(".modal");
+  if (m) m.remove();
+  kb.focus();
+}
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+async function openCard(h) {
+  if (h.verdict === "眞怪") {
+    sound.beep(180, 0.2);
+    await term.print("[기록 불가] 이 札는 열람할 수 없습니다.", { cls: "err", speed: 30 });
+    return;
+  }
+  closeModal();
+  const url = await fudaImage(h);
+  const l = h.legend_id ? legends.find((x) => x.id === h.legend_id) : null;
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `
+    <div class="modal-box">
+      <img class="modal-fuda" src="${url}" alt="">
+      <div class="modal-info">
+        <div class="modal-no">祠 No.${h.no} · ${esc(h.date)}</div>
+        <div class="modal-name">${esc(h.name_ko)}<small>${esc(h.name_ja)}</small></div>
+        <div class="modal-verdict">${VERDICTS[h.verdict]} (${h.verdict})</div>
+        ${h.query ? `<div class="modal-label">검색한 내용</div><div class="modal-text">“${esc(h.query)}”</div>` : ""}
+        <div class="modal-label">판정 근거</div>
+        <div class="modal-text">${h.reason.map((r) => "· " + esc(r)).join("<br>")}</div>
+        <div class="modal-label">${h.isNew ? "구분" : "출전"}</div>
+        <div class="modal-text">${h.isNew ? "[미검증 개체] AI 생성 창작물이며 실재 전승이 아님" : esc(l ? `${l.source_title}, ${l.source_year}년` : h.source)}</div>
+        <div class="modal-actions">
+          <a class="btn" download="fuda_${h.no}.png" href="${url}">札 저장 (PNG)</a>
+          <button class="btn" type="button" data-close>닫기 [ESC]</button>
+        </div>
+      </div>
+    </div>`;
+  m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-close]")) closeModal(); });
+  screen.appendChild(m);
+  sound.beep(990, 0.04);
+}
+
 async function hokoraBoard() {
   if (!hokoraVisited) {
     await term.print("\n祠(호코라) ─ 길가의 작은 사당. 모셔지지 않은 것들을 모셔두는 곳입니다.", { cls: "hi", speed: 26 });
     hokoraVisited = true;
   }
-  const board = term.el("div", "board");
-  const row = (cells, cls = "") => {
-    const r = term.el("div", "board-row " + cls, board);
-    cells.forEach((c) => { const s = document.createElement("span"); s.textContent = c; r.appendChild(s); });
-  };
-  row(["번호", "괴이명", "판정", "등록일"], "board-head");
+  if (!hokora.length) {
+    await term.print("아직 모셔진 괴이가 없습니다. 겪은 일을 검색해 판정을 받으면 札와 함께 이곳에 모셔집니다.", { cls: "dim", speed: 10 });
+    return;
+  }
+  const dex = term.el("div", "dex");
   for (const h of [...hokora].sort((a, b) => a.no - b.no)) {
     const jin = h.verdict === "眞怪";
-    row([String(h.no), jin ? "[기록 불가]" : h.name, jin ? "──" : `${VERDICTS[h.verdict]}(${h.verdict})`, h.date], jin ? "jin-row" : "");
-    await term.sleep(60);
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "dex-card" + (jin ? " jin-card" : "");
+    card.innerHTML = `
+      <div class="dex-img"><img alt=""></div>
+      <div class="dex-no">No.${h.no}</div>
+      <div class="dex-name">${jin ? "[기록 불가]" : esc(h.name_ko)}</div>
+      <div class="dex-verdict">${jin ? "──" : `${VERDICTS[h.verdict]} · ${h.verdict}`}</div>`;
+    card.addEventListener("click", () => openCard(h));
+    dex.appendChild(card);
+    card.querySelector("img").src = await fudaImage(h);
+    term.scroll();
+    await term.sleep(120);
   }
+  await term.print("카드를 클릭하거나 번호를 입력하면 札를 크게 볼 수 있습니다.", { cls: "dim", speed: 6 });
   while (true) {
-    const v = (await term.input("열람할 번호 (Enter: 돌아가기): ")).trim();
+    const v = (await term.input("열람할 번호 (Enter: 돌아가기): ")).trim().replace(/^no\.?/i, "");
+    closeModal();
     if (!v) return;
     const h = hokora.find((x) => String(x.no) === v);
-    if (!h) { await term.print("해당 번호의 글이 없습니다.", { cls: "err", speed: 6 }); continue; }
-    if (h.verdict === "眞怪") { sound.beep(180, 0.2); await term.print("[기록 불가] 이 글은 열람할 수 없습니다.", { cls: "err", speed: 30 }); continue; }
-    const l = h.legend_id ? legends.find((x) => x.id === h.legend_id) : null;
-    await term.print(
-      `── No.${h.no} ${h.name}\n판정: ${VERDICTS[h.verdict]} (${h.verdict}) · 등록 ${h.date}` +
-      (h.note ? `\n근거: ${h.note}` : "") +
-      (l ? `\n출전: ${l.source_title}, ${l.source_year}년` : h.isNew ? "\n[미검증 개체] AI 생성 창작물" : ""),
-      { speed: 8 }
-    );
+    if (!h) { await term.print("해당 번호의 札가 없습니다.", { cls: "err", speed: 6 }); continue; }
+    await openCard(h);
   }
 }
 

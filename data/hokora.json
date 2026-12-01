@@ -1,9 +1,0 @@
-[
-  { "no": 1839, "name": "야나리(鳴屋)", "verdict": "假怪", "date": "2026-11-02", "legend_id": "yanari", "note": "목재의 수축·팽창으로 나는 소리" },
-  { "no": 1840, "name": "마쿠라가에시(反枕)", "verdict": "誤怪", "date": "2026-11-05", "legend_id": "makura-gaeshi", "note": "자는 동안 뒤척인 결과" },
-  { "no": 1841, "name": "엘리베이터 거울 속 한 명 더", "verdict": "誤怪", "date": "2026-11-09", "legend_id": null, "note": "마주 보는 거울의 반사를 사람으로 착각" },
-  { "no": 1842, "name": "아카나메(垢嘗)", "verdict": "僞怪", "date": "2026-11-14", "legend_id": "akaname", "note": "청결을 가르치려 지어낸 이야기" },
-  { "no": 1843, "name": "[기록 불가]", "verdict": "眞怪", "date": "2026-11-19", "legend_id": null, "note": "" },
-  { "no": 1844, "name": "쓰루베비(釣瓶火)", "verdict": "假怪", "date": "2026-11-23", "legend_id": "tsurube-bi", "note": "발광 균류나 반딧불이" },
-  { "no": 1845, "name": "택배 문자 '부재중' 두 번", "verdict": "僞怪", "date": "2026-11-28", "legend_id": null, "note": "사람이 보낸 스미싱 문자" }
-]
