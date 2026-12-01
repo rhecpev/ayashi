@@ -1,0 +1,143 @@
+// Web Audio로 합성하는 효과음 (외부 음원 파일 없음)
+let ctx = null;
+let master = null;
+
+export function unlock() {
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain();
+      master.gain.value = 0.9;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") ctx.resume();
+  } catch (e) { ctx = null; }
+}
+
+const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+
+function tone(freq, t0, dur, vol = 0.06, type = "sine") {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.005);
+  g.gain.setValueAtTime(vol, t0 + dur - 0.01);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  o.connect(g).connect(master);
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+  return o;
+}
+
+let noiseBuf = null;
+function noise(t0, dur, vol = 0.05, freq = 0, q = 1) {
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuf;
+  s.loop = true;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + 0.005);
+  g.gain.setValueAtTime(vol, t0 + dur - 0.01);
+  g.gain.linearRampToValueAtTime(0, t0 + dur);
+  let node = s;
+  if (freq) {
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = q;
+    node.connect(f);
+    node = f;
+  }
+  node.connect(g).connect(master);
+  s.start(t0);
+  s.stop(t0 + dur + 0.02);
+}
+
+const DTMF = {
+  "1": [697, 1209], "2": [697, 1336], "3": [697, 1477], "4": [770, 1209], "5": [770, 1336],
+  "6": [770, 1477], "7": [852, 1209], "8": [852, 1336], "9": [852, 1477], "0": [941, 1336]
+};
+
+/** 다이얼 + 모뎀 핸드셰이크. 약 5.5초 */
+export async function modemConnect(number = "01846") {
+  if (!ctx) return sleep(1.5);
+  let t = ctx.currentTime + 0.05;
+  // 발신음
+  tone(350, t, 0.7, 0.04); tone(440, t, 0.7, 0.04); t += 0.8;
+  // 다이얼
+  for (const d of number) {
+    const [a, b] = DTMF[d] || DTMF["0"];
+    tone(a, t, 0.09, 0.05); tone(b, t, 0.09, 0.05); t += 0.14;
+  }
+  t += 0.4;
+  // 응답 톤
+  tone(2100, t, 1.0, 0.035); t += 1.05;
+  // 협상음
+  tone(1200, t, 0.25, 0.03, "square"); tone(2400, t + 0.25, 0.25, 0.025, "square");
+  noise(t + 0.1, 0.4, 0.03, 1800, 2); t += 0.55;
+  for (let i = 0; i < 6; i++) {
+    const o = tone(980 + i * 160, t, 0.12, 0.025, "sawtooth");
+    o.frequency.linearRampToValueAtTime(1650 + i * 90, t + 0.12);
+    t += 0.13;
+  }
+  noise(t, 1.3, 0.045, 2200, 0.6); tone(1650, t, 0.6, 0.015, "square"); t += 1.35;
+  await sleep(t - ctx.currentTime);
+}
+
+/** 모뎀 끊김음 */
+export async function hangup() {
+  if (!ctx) return sleep(0.8);
+  const t = ctx.currentTime + 0.02;
+  noise(t, 0.05, 0.08);
+  noise(t + 0.08, 0.35, 0.05, 2400, 1);
+  tone(480, t + 0.5, 0.25, 0.04); tone(620, t + 0.5, 0.25, 0.04);
+  tone(480, t + 1.0, 0.25, 0.04); tone(620, t + 1.0, 0.25, 0.04);
+  await sleep(1.35);
+}
+
+/** 도트 프린터 */
+export function printer(sec = 3.5) {
+  if (!ctx) return;
+  let t = ctx.currentTime + 0.05;
+  const end = t + sec;
+  let col = 0;
+  while (t < end) {
+    noise(t, 0.018, 0.06, 3000 + Math.random() * 1500, 4);
+    t += 0.028 + Math.random() * 0.006;
+    if (++col % 36 === 0) {
+      noise(t, 0.22, 0.03, 600, 1);   // 캐리지 복귀
+      tone(90, t, 0.18, 0.03, "square"); // 종이 이송
+      t += 0.26;
+    }
+  }
+}
+
+export function beep(freq = 880, dur = 0.1) {
+  if (!ctx) return;
+  tone(freq, ctx.currentTime + 0.01, dur, 0.04, "square");
+}
+
+export function key() {
+  if (!ctx) return;
+  noise(ctx.currentTime + 0.001, 0.012, 0.02, 2500, 3);
+}
+
+/** 진괴: 깨지는 소리 */
+export function glitch(sec = 1.2) {
+  if (!ctx) return;
+  let t = ctx.currentTime + 0.02;
+  const end = t + sec;
+  while (t < end) {
+    const d = 0.02 + Math.random() * 0.07;
+    if (Math.random() < 0.5) tone(80 + Math.random() * 1800, t, d, 0.03, "square");
+    else noise(t, d, 0.04, 200 + Math.random() * 4000, 2);
+    t += d + Math.random() * 0.04;
+  }
+}

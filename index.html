@@ -3,45 +3,29 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>百鬼검색</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;900&family=Shippori+Mincho:wght@600;800&display=swap" />
-  <link rel="stylesheet" href="style.css" />
+  <title>怪し (Ayashi)</title>
+  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- 홈 화면 -->
-  <main id="home" class="home">
-    <div class="hero-mark" aria-hidden="true">百鬼夜行</div>
-    <h1 class="logo" data-site-name></h1>
-    <p class="tagline" data-tagline></p>
-    <form class="search-form" data-search-form>
-      <input type="search" name="q" placeholder="요괴 이름이나 특징을 검색하세요 (예: 갓파, 불, 여자)" autocomplete="off" autofocus />
-      <button type="submit" aria-label="검색">검색</button>
-    </form>
-    <div class="suggestions" id="suggestions"></div>
-  </main>
-
-  <!-- 결과 화면 -->
-  <div id="results-view" class="results-view" hidden>
-    <header class="topbar">
-      <a href="./" class="logo small" data-site-name data-home-link></a>
-      <form class="search-form" data-search-form>
-        <input type="search" name="q" autocomplete="off" />
-        <button type="submit" aria-label="검색">검색</button>
-      </form>
-    </header>
-    <section class="results">
-      <p class="meta" id="meta"></p>
-      <div id="loading" class="loading" hidden><span></span><span></span><span></span></div>
-      <div id="featured"></div>
-      <ol id="result-list" class="result-list"></ol>
-      <p id="empty" class="empty" hidden></p>
-    </section>
-    <footer class="foot">요괴 정보 참고: <a href="https://yokai.jp/ko/collections/gazu-hyakki-yakou" target="_blank" rel="noopener">yokai.jp 「화도백귀야행」 컬렉션</a> · 발표용 데모</footer>
+  <div class="bezel">
+    <div id="screen" class="screen">
+      <div class="win">
+        <div class="titlebar">
+          <span class="title">怪し (AYASHI-NET) ─ 이야기 v2.0</span>
+          <span class="tinfo">9600bps · 8N1 · ANSI</span>
+          <button id="closeBtn" class="close" type="button" aria-label="창 닫기">[X]</button>
+        </div>
+        <div id="out" class="out"></div>
+        <div class="statusbar">
+          <span>GO AYASHI │ 祠 자료실 │ 부적 출력 │ 도움말 │ BYE</span>
+          <span id="clock"></span>
+        </div>
+      </div>
+      <div class="scanlines" aria-hidden="true"></div>
+    </div>
   </div>
-
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+  <input id="kb" class="kb" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="터미널 입력" />
+  <div id="cover" class="cover" hidden></div>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
