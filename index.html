@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Search Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 홈 화면 -->
+  <main id="home" class="home">
+    <h1 class="logo" data-site-name></h1>
+    <form class="search-form" data-search-form>
+      <input type="search" name="q" placeholder="검색어를 입력하세요" autocomplete="off" autofocus />
+      <button type="submit" aria-label="검색">검색</button>
+    </form>
+    <div class="suggestions" id="suggestions"></div>
+  </main>
+
+  <!-- 결과 화면 -->
+  <div id="results-view" class="results-view" hidden>
+    <header class="topbar">
+      <a href="./" class="logo small" data-site-name data-home-link></a>
+      <form class="search-form" data-search-form>
+        <input type="search" name="q" autocomplete="off" />
+        <button type="submit" aria-label="검색">검색</button>
+      </form>
+    </header>
+    <section class="results">
+      <p class="meta" id="meta"></p>
+      <div id="loading" class="loading" hidden><span></span><span></span><span></span></div>
+      <ol id="result-list" class="result-list"></ol>
+      <p id="empty" class="empty" hidden></p>
+    </section>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
