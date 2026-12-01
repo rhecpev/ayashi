@@ -5,6 +5,7 @@ import { norm, VERDICTS, matchLegend, judge } from "./match.js";
 import { makePicture, reveal } from "./dither.js";
 import { startEffect } from "./effects.js";
 import { drawFuda, printOut } from "./fuda.js";
+import { VERSION, BUILD } from "./version.js";
 
 const $ = (s) => document.querySelector(s);
 const screen = $("#screen");
@@ -28,6 +29,7 @@ const nowTime = () => { const d = new Date(); return `${pad(d.getHours())}:${pad
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hash = (s) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
+$("#ver").textContent = `${VERSION} (${BUILD})`;
 setInterval(() => { $("#clock").textContent = nowTime(); }, 1000);
 $("#clock").textContent = nowTime();
 
@@ -239,7 +241,7 @@ async function showLegend(l) {
   await reveal(term, canvas, {
     parent: post,
     filename: `${l.id.replace(/-/g, "").slice(0, 8).toUpperCase()}.GIF`,
-    credit: usedImage ? `소장: ${l.image_credit}` : "원화 미확보 ─ 임시 도판 (한자 표기). 원화 확보 후 교체 예정"
+    credit: usedImage ? `원화: ${l.image_credit}` : "원화 미확보 ─ 임시 도판 (한자 표기)"
   });
   stopFx = startEffect(l.effect_type, { body, post, screen });
   return canvas;

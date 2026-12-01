@@ -71,6 +71,7 @@ body {
   border-top: 1px solid var(--line); color: var(--dim);
   padding: 4px 10px; font-size: 14px;
 }
+.ver { color: var(--fg); margin-right: 14px; padding-right: 14px; border-right: 1px solid var(--line); }
 .out {
   flex: 1; overflow-y: auto; overflow-x: hidden;
   padding: 18px 24px 40px;
