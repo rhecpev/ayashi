@@ -77,11 +77,12 @@ async function run() {
   [legends, cases] = await Promise.all(["data/legends.json", "data/cases.json"].map((u) => fetch(u).then((r) => r.json())));
   hokora = loadHokora();
 
-  let powerOn = true;
+  let powerOn = true, afterJin = false;
   while (true) {
     if (powerOn) { await powerScreen(); await bios(); powerOn = false; }
-    await connect();
+    await connect(afterJin);
     const r = await mainLoop();
+    afterJin = r === "jin";
     if (r === "bye") powerOn = true;
   }
 }
@@ -103,7 +104,31 @@ async function bios() {
   await term.print("모뎀 확인 ......... 9600bps HAYES 호환\n통신 프로그램 怪し 이야기 v2.0 적재 완료\n", { speed: 6 });
 }
 
-async function connect() {
+/** 진괴 뒤: 접속자 수가 와라락 깨지다가 점점 늘어난다 (요괴들이 접속한 것처럼) */
+const SWARM = "0123456789怪鬼祠ㅁㅎ#%?█";
+function startSwarm(cnt) {
+  cnt.classList.add("swarm");
+  const t0 = performance.now();
+  let n = 1;
+  const id = setInterval(() => {
+    if (!cnt.isConnected) { clearInterval(id); return; }
+    const el = performance.now() - t0;
+    if (el < 2600) { // 1단계: 랜덤 문자로 와라락
+      cnt.textContent = Array.from({ length: 1 + Math.floor(Math.random() * 4) }, () => rnd(SWARM)).join("");
+      sound.key();
+      return;
+    }
+    if (Math.random() < 0.07) { // 가끔 깨진 글자로 번쩍
+      cnt.textContent = Array.from({ length: String(n).length + 1 }, () => rnd(SWARM)).join("");
+      return;
+    }
+    n += 1 + Math.floor(Math.random() * Math.min(40, (el - 2600) / 1500)); // 시간이 지날수록 빨리 늘어남
+    cnt.textContent = n.toLocaleString();
+    sound.key();
+  }, 70);
+}
+
+async function connect(afterJin = false) {
   await term.print("ATZ", { cls: "cmd", speed: 40 });
   await term.print("OK", { cls: "dim", speed: 0 });
   await term.print("ATDT 01846", { cls: "cmd", speed: 60 });
@@ -113,7 +138,13 @@ async function connect() {
 
   const b = term.el("div", "banner");
   await term.print("怪し (AYASHI-NET)", { parent: b, cls: "banner-title", speed: 40 });
-  await term.print("전국 괴이 전승 검색망 · 현재 접속자 1명", { parent: b, cls: "dim", speed: 10 });
+  await term.print("전국 괴이 전승 검색망 · 현재 접속자 ", { parent: b, cls: "dim", speed: 10 });
+  const users = b.lastElementChild;
+  const cnt = document.createElement("span");
+  cnt.className = "users";
+  cnt.textContent = "1";
+  users.append(cnt, "명");
+  if (afterJin) startSwarm(cnt);
   await term.print("\n서비스로 이동하려면  GO AYASHI  를 입력하십시오.", { speed: 14 });
 
   while (true) {
