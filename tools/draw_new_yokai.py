@@ -215,6 +215,127 @@ def hapseunggwi():
     return im
 
 
+# ---------------- 축삼명 丑三鳴 ----------------
+def chuksammyeong():
+    im, d = base(37)
+    # 밤: 화면 대부분을 먹으로
+    d.rectangle((18, 18, W - 19, H - 19), fill=INK)
+    # 어둠의 결 (먹 번짐)
+    for _ in range(900):
+        x, y = random.uniform(20, W - 20), random.uniform(20, H - 20)
+        c = random.randrange(26, 46)
+        d.line((x, y, x + random.uniform(-14, 14), y + random.uniform(2, 9)), fill=(c, c - 3, c - 6), width=1)
+    # 이름표 자리 (종이색 띠)
+    d.rectangle((W - 100, 20, W - 20, 250), fill=PAPER)
+    label(d, "丑三鳴", "うしみつなき")
+
+    # 바닥선과 이불
+    floor_y = 610
+    d.line((20, floor_y, W - 20, floor_y - 20), fill=(70, 64, 56), width=2)
+    d.polygon([(40, 640), (470, 610), (560, 760), (20, 760)], fill=(58, 52, 44))
+    for k in range(9):  # 이불 무늬 (격자)
+        d.line((60 + k * 48, 632 - k * 3, 40 + k * 60, 760), fill=(30, 26, 22), width=2)
+    # 베개와 자는 사람의 머리 (눈을 부릅뜸, 굳어 있음)
+    d.ellipse((380, 586, 480, 626), fill=(150, 140, 120))
+    hx, hy = 420, 586
+    d.ellipse((hx - 30, hy - 30, hx + 30, hy + 30), fill=(200, 190, 170))
+    d.pieslice((hx - 34, hy - 38, hx + 34, hy + 26), 180, 360, fill=INK)  # 머리카락
+    for ex in (-12, 12):
+        d.ellipse((hx + ex - 7, hy - 4, hx + ex + 7, hy + 6), fill=(245, 240, 228))
+        d.ellipse((hx + ex - 2, hy - 1, hx + ex + 2, hy + 3), fill=INK)
+    d.ellipse((hx - 5, hy + 12, hx + 5, hy + 20), fill=INK)  # 벌어진 입
+
+    # 머리맡 바닥의 휴대전화: 홀로 빛남
+    ph = (230, 596, 290, 616)
+    # 빛 (위로 퍼지는 원뿔, 바깥으로 갈수록 흐려짐)
+    glow = Image.new("L", (W, H), 0)
+    gd = ImageDraw.Draw(glow)
+    gd.polygon([(236, 600), (284, 600), (420, 40), (60, 40)], fill=150)
+    glow = glow.filter(ImageFilter.GaussianBlur(28))
+    light = Image.new("RGB", (W, H), (235, 230, 215))
+    im.paste(light, (0, 0), glow)
+    d = ImageDraw.Draw(im)
+    d.rectangle(ph, fill=(250, 248, 240), outline=INK, width=2)
+    fs = ImageFont.truetype(FONT, 13)
+    d.text((247, 598), "丑三", font=fs, fill=INK)
+
+    # 얼굴 없는 형체: 빛 속에서 길게 솟아 꺾여 숙임 (창백하고 앙상함)
+    BODY = (226, 220, 204)
+
+    def curve(pts, n=90):
+        """Catmull-Rom 곡선으로 매끈하게"""
+        P = [pts[0]] + pts + [pts[-1]]
+        out = []
+        for i in range(1, len(P) - 2):
+            p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+            for k in range(n // (len(pts) - 1)):
+                t = k / (n // (len(pts) - 1))
+                t2, t3 = t * t, t * t * t
+                out.append(tuple(0.5 * ((2 * p1[j]) + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in (0, 1)))
+        out.append(pts[-1])
+        return out
+
+    def tube(pts, r0, r1, outline=3, rf=None):
+        """굵기가 변하는 살갗 (먹 테두리 + 창백한 속). rf(t)가 있으면 그 굵기 곡선을 쓴다"""
+        c = curve(pts)
+        for pass_ in (0, 1):
+            for i, (x, y) in enumerate(c):
+                t = i / (len(c) - 1)
+                r = rf(t) if rf else r0 + (r1 - r0) * t
+                rr = r + outline if pass_ == 0 else r
+                d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=INK if pass_ == 0 else BODY)
+        return c
+
+    # 뒤로 축 늘어진 팔 (몸통보다 먼저)
+    tube([(236, 268), (214, 360), (196, 450), (190, 530)], 7, 5)
+    # 몸통: 휴대전화 빛에서 가늘게 솟아나 위로 갈수록 굵어지고, 꺾여 내려옴
+    spine = tube([(260, 598), (244, 470), (232, 340), (246, 230), (296, 172), (356, 176), (392, 222)], 0, 0,
+                 rf=lambda t: 5 + 22 * math.sin(min(t, 0.85) / 0.85 * math.pi * 0.62))
+    # 갈비뼈
+    for i in range(14, 52, 6):
+        x, y = spine[i]
+        d.arc((x - 18, y - 6, x + 18, y + 10), 200, 340, fill=INK, width=2)
+    # 뻗은 팔: 자는 사람 얼굴 쪽으로
+    arm = tube([(250, 262), (300, 330), (350, 420), (388, 520)], 7, 4)
+    ax, ay = arm[-1]
+    # 지나치게 긴 손가락 (마디가 꺾임)
+    for k, ang in enumerate([0.95, 1.18, 1.4, 1.62, 1.86]):
+        L = 46 + (k % 2) * 16
+        mx, my = ax + L * math.cos(ang), ay + L * math.sin(ang)
+        ex, ey = mx + L * 0.8 * math.cos(ang + 0.55), my + L * 0.8 * math.sin(ang + 0.55)
+        for wdt, col in ((6, INK), (3, BODY)):
+            d.line((ax, ay, mx, my), fill=col, width=wdt)
+            d.line((mx, my, ex, ey), fill=col, width=wdt)
+
+    # 머리: 아래로 꺾여 매달림. 긴 머리카락이 얼굴 앞으로 늘어지고, 그 틈으로 검게 벌어진 입만 보임
+    fx, fy = 410, 280
+    hr = 46
+    # 머리 뒤로 번지는 빛: 검은 머리카락이 실루엣으로 드러나게
+    halo = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(halo).ellipse((fx - 120, fy - 110, fx + 120, fy + 260), fill=170)
+    halo = halo.filter(ImageFilter.GaussianBlur(40))
+    im.paste(Image.new("RGB", (W, H), (210, 204, 188)), (0, 0), halo)
+    d = ImageDraw.Draw(im)
+    tube([(392, 222), (404, 240)], 9, 9)  # 빛에 덮인 목을 다시 이어 그림
+    d.ellipse((fx - hr, fy - hr * 1.15, fx + hr, fy + hr), fill=BODY, outline=INK, width=3)
+    # 검은 머리카락 장막: 머리 위에서 바닥 가까이까지
+    for k in range(64):
+        sx = fx - hr - 4 + k * ((2 * hr + 8) / 63)
+        if abs(sx - fx) < 9:  # 가운데 틈으로 얼굴이 살짝 보임
+            continue
+        top = fy - hr * 1.1 + (abs(sx - fx) / hr) ** 2 * 18
+        end = fy + 190 + random.uniform(-30, 50) - abs(sx - fx) * 0.8
+        wobbly(d, [(sx, top), (sx + random.uniform(-2, 2), fy + 40), (sx + random.uniform(-7, 7), end)], 2, 0.6)
+    d.ellipse((fx - 7, fy + 2, fx + 7, fy + 44), fill=INK)  # 세로로 길게 벌어진 입
+
+    # 어둠 속의 눈들
+    for ex, ey, s in [(70, 120, 1), (110, 300, 0.8), (520, 380, 1.1), (470, 520, 0.7), (90, 480, 0.9), (180, 90, 0.6), (530, 300, 0.7), (60, 560, 0.8)]:
+        for dx in (-10 * s, 10 * s):
+            d.ellipse((ex + dx - 6 * s, ey - 3 * s, ex + dx + 6 * s, ey + 3 * s), fill=(235, 230, 215))
+            d.ellipse((ex + dx - 1.5 * s, ey - 1.5 * s, ex + dx + 1.5 * s, ey + 1.5 * s), fill=INK)
+    return im
+
+
 def to_gif(im, path, h=260):
     levels = [0, 85, 170, 255]
     pal = Image.new("P", (1, 1))
@@ -224,7 +345,7 @@ def to_gif(im, path, h=260):
     g.convert("RGB").quantize(palette=pal, dither=Image.Dither.FLOYDSTEINBERG).save(path, optimize=True)
 
 
-for name, fn in [("new-ilsikgwi", ilsikgwi), ("new-hapseunggwi", hapseunggwi)]:
+for name, fn in [("new-ilsikgwi", ilsikgwi), ("new-hapseunggwi", hapseunggwi), ("new-chuksammyeong", chuksammyeong)]:
     im = fn()
     im.save(f"{OUT}/{name}.png")
     to_gif(im, f"{OUT}/{name}.gif")
