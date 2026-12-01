@@ -59,15 +59,35 @@ function stopEffects() {
 // ---------- 祠 저장: 이번 탭에서 검색·판정한 것만 (탭을 닫으면 비워짐) ----------
 const HOKORA_KEY = "ayashi-hokora-v2";
 function saveHokora() { try { sessionStorage.setItem(HOKORA_KEY, JSON.stringify(hokora)); } catch (e) {} }
+// 같은 괴이인지 판단하는 키: 전승은 id, 신종은 이름
+const hokoraKey = (h) => h.legend_id || `new:${h.name_ja || h.name_ko}`;
 function loadHokora() {
-  try { const s = sessionStorage.getItem(HOKORA_KEY); if (s) return JSON.parse(s); } catch (e) {}
-  return [];
+  let list = [];
+  try { const s = sessionStorage.getItem(HOKORA_KEY); if (s) list = JSON.parse(s); } catch (e) {}
+  // 이전에 쌓인 중복 정리: 같은 괴이는 처음 번호에 마지막 내용으로 하나만
+  const byKey = new Map();
+  for (const h of list.sort((a, b) => a.no - b.no)) {
+    const k = hokoraKey(h);
+    byKey.set(k, byKey.has(k) ? { ...h, no: byKey.get(k).no } : h);
+  }
+  return [...byKey.values()];
 }
-/** 판정 결과를 祠에 등록. 札를 다시 그릴 수 있도록 그림 정보(img)도 함께 저장. 번호는 No.1846부터 */
+/**
+ * 판정 결과를 祠에 등록. 札를 다시 그릴 수 있도록 그림 정보(img)도 함께 저장. 번호는 No.1846부터.
+ * 이미 모셔진 괴이면 새로 추가하지 않고, 처음 번호를 유지한 채 최신 검색 내용으로 갱신한다.
+ */
 function register(entry) {
+  const key = hokoraKey(entry);
+  const i = hokora.findIndex((h) => hokoraKey(h) === key);
+  if (i >= 0) {
+    const no = hokora[i].no;
+    hokora[i] = { ...entry, no, date: today() };
+    fudaCache.delete(no);
+    saveHokora();
+    return no;
+  }
   const no = Math.max(1845, ...hokora.map((h) => h.no)) + 1;
-  const e = { no, date: today(), ...entry };
-  hokora.push(e);
+  hokora.push({ no, date: today(), ...entry });
   saveHokora();
   return no;
 }
@@ -246,9 +266,11 @@ async function search(q) {
     await jinkai(box, base);
     return "jin";
   }
-  const no = register(hokoraEntry(base, verdict, false, q));
+  const entry = hokoraEntry(base, verdict, false, q);
+  const existed = hokora.some((h) => hokoraKey(h) === hokoraKey(entry));
+  const no = register(entry);
   last = { ...base, no, jin: false };
-  await term.print("\n이 괴이는 祠 (Hokora)에 모셔졌습니다.", { cls: "hi", speed: 22 });
+  await term.print(existed ? "\n이 괴이는 이미 祠 (Hokora)에 모셔져 있습니다. 기록을 새로 고쳤습니다." : "\n이 괴이는 祠 (Hokora)에 모셔졌습니다.", { cls: "hi", speed: 22 });
   await term.print(`등록 번호 No.${no} · '祠'에서 札와 함께 볼 수 있고, '부적 출력'으로 저장할 수 있습니다.`, { cls: "dim", speed: 6 });
 }
 
