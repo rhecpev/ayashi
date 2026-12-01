@@ -99,8 +99,13 @@ export async function makePicture({ image, text, seed }) {
 
 /** 위에서부터 한 줄씩 그려지는 .GIF 열람 */
 export async function reveal(term, src, { filename, credit, parent }) {
-  const box = term.el("div", "gif", parent || term.out);
-  const head = term.el("div", "gif-head", box);
+  // term.el은 만들 때 맨 아래로 스크롤하므로, 그림 영역은 직접 만들어 스크롤을 제어한다
+  const box = document.createElement("div");
+  box.className = "gif";
+  (parent || term.out).appendChild(box);
+  const head = document.createElement("div");
+  head.className = "gif-head";
+  box.appendChild(head);
   const w = src.width, h = src.height;
   const view = document.createElement("canvas");
   view.width = w; view.height = h;
@@ -110,9 +115,26 @@ export async function reveal(term, src, { filename, credit, parent }) {
   view.style.width = `${w * scale}px`;
   view.style.height = `${h * scale}px`;
   box.appendChild(view);
-  const foot = term.el("div", "gif-foot", box);
   const g = view.getContext("2d");
   g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+
+  // 그려지는 줄을 따라 화면이 내려간다 (그 줄이 화면 높이의 70% 지점에 오도록, 위로는 되돌리지 않음)
+  const out = term.out;
+  const canvasTop = () => view.getBoundingClientRect().top - out.getBoundingClientRect().top + out.scrollTop;
+  const follow = (y) => {
+    const target = canvasTop() + y * scale - out.clientHeight * 0.7;
+    if (target > out.scrollTop) out.scrollTop = target;
+  };
+  // 시작 전: 그림 제목줄과 그림 윗부분이 보이도록 부드럽게 내려감
+  {
+    const start = out.scrollTop;
+    const end = Math.max(start, canvasTop() - out.clientHeight * 0.25);
+    for (let i = 1; i <= 20 && end > start; i++) {
+      out.scrollTop = start + (end - start) * (1 - Math.pow(1 - i / 20, 3));
+      await term.sleep(16 * term.pace);
+    }
+  }
+
   const rows = 2;
   const delay = Math.max(8, Math.round((3200 * term.pace) / (h / rows))); // 약 3초 × pace에 걸쳐 그려짐
   for (let y = 0; y < h; y += rows) {
@@ -120,11 +142,23 @@ export async function reveal(term, src, { filename, credit, parent }) {
     const pct = Math.min(100, Math.round(((y + rows) / h) * 100));
     const bar = "█".repeat(Math.round(pct / 5)).padEnd(20, "░");
     head.textContent = `그림파일 열람(.GIF) ─ ${filename}  ${bar} ${pct}%`;
+    follow(y + rows);
     if (!term.skipping) await term.sleep(delay);
   }
   g.drawImage(src, 0, 0);
   head.textContent = `그림파일 열람(.GIF) ─ ${filename}  ${w}x${h} 4색  완료`;
+  const foot = document.createElement("div");
+  foot.className = "gif-foot";
   foot.textContent = credit;
-  term.scroll();
+  box.appendChild(foot);
+  // 끝: 출처 줄까지 부드럽게 내려감
+  {
+    const start = out.scrollTop;
+    const end = out.scrollHeight - out.clientHeight;
+    for (let i = 1; i <= 15 && end > start; i++) {
+      out.scrollTop = start + (end - start) * (1 - Math.pow(1 - i / 15, 3));
+      await term.sleep(16);
+    }
+  }
   return view;
 }
