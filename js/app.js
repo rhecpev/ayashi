@@ -56,21 +56,14 @@ function stopEffects() {
   closeBtn.style.transform = "";
 }
 
-// ---------- 祠 저장: 이번 탭에서 검색·판정한 것만 (탭을 닫으면 비워짐) ----------
-const HOKORA_KEY = "ayashi-hokora-v2";
-function saveHokora() { try { sessionStorage.setItem(HOKORA_KEY, JSON.stringify(hokora)); } catch (e) {} }
+// ---------- 祠 기록: 메모리에만 둔다 (새로고침하면 비워짐) ----------
+function saveHokora() {}
 // 같은 괴이인지 판단하는 키: 전승은 id, 신종은 이름
 const hokoraKey = (h) => h.legend_id || `new:${h.name_ja || h.name_ko}`;
 function loadHokora() {
-  let list = [];
-  try { const s = sessionStorage.getItem(HOKORA_KEY); if (s) list = JSON.parse(s); } catch (e) {}
-  // 이전에 쌓인 중복 정리: 같은 괴이는 처음 번호에 마지막 내용으로 하나만
-  const byKey = new Map();
-  for (const h of list.sort((a, b) => a.no - b.no)) {
-    const k = hokoraKey(h);
-    byKey.set(k, byKey.has(k) ? { ...h, no: byKey.get(k).no } : h);
-  }
-  return [...byKey.values()];
+  // 이전 버전이 저장해 둔 기록도 지운다
+  try { sessionStorage.removeItem("ayashi-hokora"); sessionStorage.removeItem("ayashi-hokora-v2"); } catch (e) {}
+  return [];
 }
 /**
  * 판정 결과를 祠에 등록. 札를 다시 그릴 수 있도록 그림 정보(img)도 함께 저장. 번호는 No.1846부터.
