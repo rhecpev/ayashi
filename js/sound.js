@@ -32,14 +32,17 @@ function tone(freq, t0, dur, vol = 0.06, type = "sine") {
 }
 
 let noiseBuf = null;
-function noise(t0, dur, vol = 0.05, freq = 0, q = 1) {
+function getNoise() {
   if (!noiseBuf) {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  return noiseBuf;
+}
+function noise(t0, dur, vol = 0.05, freq = 0, q = 1) {
   const s = ctx.createBufferSource();
-  s.buffer = noiseBuf;
+  s.buffer = getNoise();
   s.loop = true;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0, t0);
@@ -127,6 +130,108 @@ export function beep(freq = 880, dur = 0.1) {
 export function key() {
   if (!ctx) return;
   noise(ctx.currentTime + 0.001, 0.012, 0.02, 2500, 3);
+}
+
+/** 판정문 타자 소리 (타닥) */
+export function tak() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.001;
+  noise(t, 0.016, 0.11, 1600 + Math.random() * 1600, 2.5);
+  tone(120 + Math.random() * 70, t, 0.022, 0.05, "square");
+}
+
+/** 그림파일 수신음 (지지직). 멈추는 함수를 돌려준다 */
+export function scan() {
+  if (!ctx) return () => {};
+  const t = ctx.currentTime + 0.02;
+  const s = ctx.createBufferSource();
+  s.buffer = getNoise(); s.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2400; f.Q.value = 2.5;
+  const g = ctx.createGain(); g.gain.value = 0.03;
+  const lfo = ctx.createOscillator(); lfo.type = "square"; lfo.frequency.value = 19;
+  const lg = ctx.createGain(); lg.gain.value = 0.025;
+  lfo.connect(lg).connect(g.gain);
+  const o = ctx.createOscillator(); o.type = "square";
+  const og = ctx.createGain(); og.gain.value = 0.01;
+  for (let i = 0; i < 400; i++) o.frequency.setValueAtTime(900 + Math.random() * 1600, t + i * 0.045);
+  s.connect(f).connect(g).connect(master);
+  o.connect(og).connect(master);
+  s.start(t); lfo.start(t); o.start(t);
+  return () => {
+    const n = ctx.currentTime;
+    g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(0, n);
+    og.gain.setValueAtTime(0, n);
+    [s, lfo, o].forEach((x) => { try { x.stop(n + 0.05); } catch (e) {} });
+  };
+}
+
+/** 날갯짓 바람 소리 */
+export function whoosh(dur = 0.9) {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const s = ctx.createBufferSource(); s.buffer = getNoise(); s.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(250, t);
+  f.frequency.exponentialRampToValueAtTime(1400, t + dur * 0.5);
+  f.frequency.exponentialRampToValueAtTime(220, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.22, t + dur * 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(master);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+
+/** 차가운 숨소리 */
+export function breath(dur = 1.6) {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const s = ctx.createBufferSource(); s.buffer = getNoise(); s.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.12, t + dur * 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(master);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+
+/** 엘리베이터 도착음 (딩-동) */
+export function ding() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  [[1318, 0], [988, 0.45]].forEach(([f, d]) => {
+    const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.12, t + d + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 1.2);
+    o.connect(g).connect(master); o.start(t + d); o.stop(t + d + 1.3);
+  });
+}
+
+/** 갉아먹는 소리 */
+export function crunch() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  for (let i = 0; i < 3; i++) noise(t + i * 0.05 + Math.random() * 0.02, 0.025, 0.09, 700 + Math.random() * 900, 3);
+}
+
+/** 늘어나는 소리 (삐걱이며 올라가는 저음) */
+export function stretch(dur = 2.4) {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  const o = ctx.createOscillator(); o.type = "sawtooth";
+  o.frequency.setValueAtTime(55, t);
+  o.frequency.exponentialRampToValueAtTime(220, t + dur);
+  const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 700;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.06, t + 0.3);
+  g.gain.setValueAtTime(0.06, t + dur - 0.2);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f).connect(g).connect(master);
+  o.start(t); o.stop(t + dur + 0.05);
 }
 
 /** 낮게 쿵 울리는 소리 */

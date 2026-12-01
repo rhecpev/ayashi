@@ -1,4 +1,5 @@
 // .GIF 열람 연출: 원화(또는 임시 도판)를 4단계 회색으로 디더링하고 위에서부터 한 줄씩 그린다
+import * as sound from "./sound.js";
 const W = 168, H = 216;
 const LEVELS = [0, 85, 170, 255];
 
@@ -137,6 +138,7 @@ export async function reveal(term, src, { filename, credit, parent }) {
 
   const rows = 2;
   const delay = Math.max(8, Math.round((3200 * term.pace) / (h / rows))); // 약 3초 × pace에 걸쳐 그려짐
+  const stopScan = sound.scan(); // 그림파일 수신음
   for (let y = 0; y < h; y += rows) {
     g.drawImage(src, 0, y, w, rows, 0, y, w, rows);
     const pct = Math.min(100, Math.round(((y + rows) / h) * 100));
@@ -145,6 +147,8 @@ export async function reveal(term, src, { filename, credit, parent }) {
     follow(y + rows);
     if (!term.skipping) await term.sleep(delay);
   }
+  stopScan();
+  sound.beep(1760, 0.05);
   g.drawImage(src, 0, 0);
   head.textContent = `그림파일 열람(.GIF) ─ ${filename}  ${w}x${h} 4색  완료`;
   const foot = document.createElement("div");

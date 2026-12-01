@@ -6,6 +6,7 @@ import { makePicture, reveal } from "./dither.js";
 import { startEffect } from "./effects.js";
 import { drawFuda, printOut } from "./fuda.js";
 import { VERSION, BUILD } from "./version.js";
+import { runSignature } from "./signature.js";
 
 const $ = (s) => document.querySelector(s);
 const screen = $("#screen");
@@ -51,8 +52,13 @@ window.addEventListener("keyup", (e) => {
   }
 });
 
+let scareToken = 0;       // 판정 뒤 연출 취소용
+let scareCleanups = [];
 function stopEffects() {
   if (stopFx) { stopFx(); stopFx = null; }
+  scareToken++;
+  scareCleanups.forEach((fn) => { try { fn(); } catch (e) {} });
+  scareCleanups = [];
   closeBtn.style.transform = "";
 }
 
@@ -252,7 +258,7 @@ async function search(q) {
   }
 
   const isJin = verdict.verdict === "眞怪";
-  const box = await showVerdict(verdict, isJin);
+  const box = await showVerdict(verdict, isJin, subject.legend_id || `new:${subject.name_ja}`);
   const base = { ...subject, verdict: verdict.verdict, verdictKo: VERDICTS[verdict.verdict] };
 
   if (isJin) {
@@ -325,14 +331,15 @@ async function showNew(n) {
 }
 
 // ---------- ④ 엔료 판정 ----------
-async function showVerdict(v, isJin) {
+async function showVerdict(v, isJin, key) {
   const box = term.el("div", "verdict");
-  await term.print("이노우에 엔료식 괴이 판정 결과 (井上円了式)", { parent: box, cls: "vt", speed: 14 });
+  // 판정문은 글자마다 타자 소리
+  await term.print("이노우에 엔료식 괴이 판정 결과 (井上円了式)", { parent: box, cls: "vt", speed: 14, tick: true });
   await term.sleep(400);
-  await term.print(`판정: ${VERDICTS[v.verdict]} (${v.verdict})`, { parent: box, cls: "vv", speed: 60 });
+  await term.print(`판정: ${VERDICTS[v.verdict]} (${v.verdict})`, { parent: box, cls: "vv", speed: 60, tick: true });
   for (const r of v.reason) {
     const before = box.children.length;
-    await term.print("· " + r, { parent: box, cls: "vr", speed: 20 });
+    await term.print("· " + r, { parent: box, cls: "vr", speed: 20, tick: true });
     const ln = box.children[before];
     if (ln && r.includes("사람")) ln.innerHTML = esc(ln.textContent).replace(/사람/g, '<span class="saram">사람</span>');
   }
@@ -343,59 +350,79 @@ async function showVerdict(v, isJin) {
   solved.textContent = "[해결됨]";
   sound.beep(660, 0.08);
 
-  // 해결된 뒤에도 이상이 남는다 (바뀌는 부분은 빨간 굵은 글씨로 드러나게)
-  const vv = box.querySelector(".vv");
-  const sleep = term.sleep;
-  if (v.verdict === "僞怪") {
-    (async () => {
-      await sleep(2600);
-      const s = [...box.querySelectorAll(".saram")];
-      sound.thump();
-      s.forEach((t) => { t.textContent = "그것"; t.classList.add("alert"); });
-      await sleep(1800);
-      s.forEach((t) => { t.textContent = "사람"; t.classList.remove("alert"); });
-      await sleep(1400);
-      const echo = term.el("div", "vr alert", box);
-      echo.textContent = "· 그런데 이 판정문을 읽고 있는 당신은, 사람입니까?";
-      sound.glitch(0.2);
-      await sleep(2200);
-      echo.classList.add("vanish");
-      await sleep(900);
-      echo.remove();
-    })();
-  } else if (v.verdict === "誤怪") {
-    (async () => {
-      await sleep(2200);
-      closeBtn.classList.add("alert-btn");
-      sound.beep(140, 0.15);
-      await sleep(900);
-      closeBtn.style.transform = "translateX(-148px)";
-      sound.glitch(0.25);
-      await sleep(1200);
-      closeBtn.classList.remove("alert-btn");
-      await sleep(1500);
-      const orig = vv.textContent;
-      vv.textContent = orig + "  ─ 정말 착각이었습니까?";
-      vv.classList.add("alert");
-      sound.thump();
-      await sleep(1600);
-      vv.textContent = orig;
-      vv.classList.remove("alert");
-    })();
-  } else if (v.verdict === "假怪") {
-    (async () => {
-      await sleep(600);
-      solved.classList.add("fading");
-      await sleep(5000);
-      screen.classList.add("edge-pulse");
-      solved.textContent = "[해결됨?]";
-      solved.classList.add("alert-tag");
-      sound.thump();
-      await sleep(2600);
-      screen.classList.remove("edge-pulse");
-    })();
-  }
+  // 해결된 뒤에도 이상이 남는다: 요괴별 고유 연출 → 판정별 연출. 다음 입력이 오면 즉시 정리된다.
+  const tok = ++scareToken;
+  const alive = () => tok === scareToken;
+  const c = {
+    screen, out, term, sound, alive,
+    status: $(".statusbar > span"),
+    cleanup: (fn) => scareCleanups.push(fn),
+    sleep: (ms) => term.sleep(ms)
+  };
+  (async () => {
+    await term.sleep(1200);
+    if (!alive()) return;
+    await runSignature(key, c);
+    if (!alive()) return;
+    await term.sleep(600);
+    if (alive()) await verdictScare(v, box, solved, c);
+  })();
   return box;
+}
+
+/** 판정별로 남는 이상 (바뀌는 부분은 빨간 굵은 글씨로 드러나게) */
+async function verdictScare(v, box, solved, c) {
+  const { sleep, alive } = c;
+  const vv = box.querySelector(".vv");
+  if (v.verdict === "僞怪") {
+    const s = [...box.querySelectorAll(".saram")];
+    sound.thump();
+    s.forEach((t) => { t.textContent = "그것"; t.classList.add("alert"); });
+    c.cleanup(() => s.forEach((t) => { t.textContent = "사람"; t.classList.remove("alert"); }));
+    await sleep(1800);
+    s.forEach((t) => { t.textContent = "사람"; t.classList.remove("alert"); });
+    await sleep(1400);
+    if (!alive()) return;
+    const echo = term.el("div", "vr alert", box);
+    echo.textContent = "· 그런데 이 판정문을 읽고 있는 당신은, 사람입니까?";
+    c.cleanup(() => echo.remove());
+    sound.glitch(0.2);
+    await sleep(2200);
+    echo.classList.add("vanish");
+    await sleep(900);
+    echo.remove();
+  } else if (v.verdict === "誤怪") {
+    closeBtn.classList.add("alert-btn");
+    c.cleanup(() => closeBtn.classList.remove("alert-btn"));
+    sound.beep(140, 0.15);
+    await sleep(900);
+    if (!alive()) return;
+    closeBtn.style.transform = "translateX(-148px)";
+    sound.glitch(0.25);
+    await sleep(1200);
+    closeBtn.classList.remove("alert-btn");
+    await sleep(1500);
+    if (!alive()) return;
+    const orig = vv.textContent;
+    vv.textContent = orig + "  ─ 정말 착각이었습니까?";
+    vv.classList.add("alert");
+    c.cleanup(() => { vv.textContent = orig; vv.classList.remove("alert"); });
+    sound.thump();
+    await sleep(1600);
+    vv.textContent = orig;
+    vv.classList.remove("alert");
+  } else if (v.verdict === "假怪") {
+    solved.classList.add("fading");
+    await sleep(5000);
+    if (!alive()) return;
+    screen.classList.add("edge-pulse");
+    c.cleanup(() => screen.classList.remove("edge-pulse"));
+    solved.textContent = "[해결됨?]";
+    solved.classList.add("alert-tag");
+    sound.thump();
+    await sleep(2600);
+    screen.classList.remove("edge-pulse");
+  }
 }
 
 // ---------- ⑤ 진괴 연출 ----------

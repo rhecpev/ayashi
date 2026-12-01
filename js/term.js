@@ -28,11 +28,12 @@ export function createTerm(out, kb) {
     return d;
   }
 
-  async function type(el, text, speed = 14) {
+  async function type(el, text, speed = 14, tick = false) {
     const chars = Array.from(text);
     for (let i = 0; i < chars.length; i++) {
       if (skip || !speed) { el.append(chars.slice(i).join("")); break; }
       el.append(chars[i]);
+      if (tick && chars[i].trim()) sound.tak();
       if (i % 3 === 0) scroll();
       await sleep((chars[i] === " " ? speed / 2 : speed) * pace * BASE);
     }
@@ -40,11 +41,12 @@ export function createTerm(out, kb) {
   }
 
   /** 여러 줄을 타자기 방식으로 출력 */
-  async function print(text = "", { cls = "", speed = 14, parent = out } = {}) {
+  /** tick: true면 글자마다 타자 소리 */
+  async function print(text = "", { cls = "", speed = 14, parent = out, tick = false } = {}) {
     for (const t of String(text).split("\n")) {
       const d = line(cls, parent);
       if (t === "") d.innerHTML = "&nbsp;";
-      else await type(d, t, speed);
+      else await type(d, t, speed, tick);
     }
   }
 
